@@ -20,7 +20,7 @@ class Adapter(QDBusAbstractAdaptor):
         return json.dumps({'active':self.parent().current, 'busy':self.parent().busy, 'visible':self.parent().isVisible()})
     @pyqtSlot()
     def beginDraft(self):
-        view=self.parent();view.lifetime.start(435000)
+        view=self.parent();view.grace.stop();view.lifetime.start(435000)
         view.paused=False;view.capture()
     @pyqtSlot()
     def stop(self):QApplication.quit()
@@ -51,7 +51,23 @@ class Overlay(QWidget):
         self.timeout=QTimer(self);self.timeout.setSingleShot(True);self.timeout.timeout.connect(self.expired)
         self.adaptor=Adapter(self)
         self.lifetime=QTimer(self);self.lifetime.setSingleShot(True)
-        self.lifetime.timeout.connect(QApplication.quit);self.lifetime.start(435000)
+        self.lifetime.timeout.connect(self.session_expired);self.lifetime.start(435000)
+        self.grace=QTimer(self);self.grace.setSingleShot(True)
+        self.grace.timeout.connect(QApplication.quit)
+    def keep_side_percentages(self):
+        if not self.data:
+            return False
+        labels=[label for label in self.data['labels'] if label.get('side')]
+        if not labels:
+            return False
+        self.data={**self.data,'labels':labels}
+        if not self.grace.isActive():
+            self.grace.start(30000)
+        self.update()
+        return True
+    def session_expired(self):
+        if not self.keep_side_percentages():
+            QApplication.quit()
     def status(self,text):
         self.tray.setToolTip('Ability Draft Overlay: '+text)
         (ROOT/'state/overlay-status.txt').write_text(text)
@@ -105,7 +121,9 @@ class Overlay(QWidget):
             data=json.loads(bytes(self.proc.readAllStandardOutput()))
             self.status(data['status'])
             if not data['labels']:
-                self.data=None;self.hide();return
+                if not self.keep_side_percentages():
+                    self.data=None;self.hide()
+                return
             g=self.current
             if abs(data['width']/data['height']-g['width']/g['height'])>.02:
                 self.status('Capture geometry mismatch');return
@@ -116,6 +134,7 @@ class Overlay(QWidget):
             self.windowHandle().setScreen(screen)
             origin=screen.geometry().topLeft()
             self.setGeometry(*window_rect(g,(origin.x(),origin.y())))
+            if self.lifetime.isActive():self.grace.stop()
             self.data=data
             self.show();self.raise_();self.update()
         except Exception as exc:self.status(str(exc))
@@ -126,8 +145,16 @@ class Overlay(QWidget):
         font=QFont('DejaVu Sans');font.setBold(True);font.setPixelSize(max(12,round(self.data['font']*sy)))
         for label in self.data['labels']:
             path=QPainterPath();path.addText(0,0,font,label['text']);bounds=path.boundingRect()
-            p.save();p.translate(label['x']*sx-bounds.width()/2,label['y']*sy-bounds.top())
-            p.strokePath(path,QPen(QColor('#101722'),3));p.fillPath(path,QColor(label['color']));p.restore()
+            p.save();p.translate(label['x']*sx-(0 if label.get('align')=='left' else bounds.width()/2),label['y']*sy-bounds.top())
+            p.strokePath(path,QPen(QColor('#101722'),3));p.fillPath(path,QColor(label['color']))
+            mark=label.get('highlight')
+            if mark:
+                pen=QPen(QColor('#e7faff' if mark=='top' else '#88a6aa'),2 if mark=='top' else 1)
+                if mark=='late':pen.setStyle(Qt.PenStyle.DotLine)
+                p.setPen(pen)
+                y=round(bounds.bottom()+3)
+                p.drawLine(round(bounds.left()),y,round(bounds.right()),y)
+            p.restore()
     def cleanup(self):
         self.timer.stop();self.proc.kill();self.proc.waitForFinished(1500)
         self.release_capture();self.hide();self.tray.hide();self.temp.cleanup()

@@ -12,6 +12,9 @@ See the setup and requirements for each mode below.
 
 ## Screenshots
 
+The examples below show an earlier statistics snapshot. The current app uses
+**7.42** win rates imported on **2026-11-28**.
+
 ### Draft board
 
 Win rates use a continuous scale: light red at 45% or below, orange at 48%, yellow at 50%, bright green at 55% or above. Unknown matches show `?`. This example includes manual corrections.
@@ -63,7 +66,10 @@ The tool is experimental. Check uncertain or surprising matches by clicking the 
 
 ## Data and backups
 
-Statistics are a cached Windrun **7.41f** snapshot; updates are manual. Normal recognition works offline. Ability icons come from Valve's Dota image CDN. Dota 2 and its artwork belong to Valve; this is an unofficial community project.
+Statistics are a cached Windrun **7.42** snapshot imported on **2026-11-28**
+from a user-provided export: 640 picks, including 127 heroes. Updates are manual.
+Earlier patch snapshots are kept for reference; the app uses `data/windrun-7.42.json`.
+Model Strength/Value data from earlier patches is not reused. Normal recognition works offline. Ability icons come from Valve's Dota image CDN. Dota 2 and its artwork belong to Valve; this is an unofficial community project.
 
 - [Windrun statistics](https://windrun.io/abilities)
 - [Valve image CDN](https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/)
@@ -76,16 +82,21 @@ Focused build-average checks:
 python3 -m unittest discover -s tests -p test_builds.py -v
 ```
 
+The current release also passes focused checks for highlight selection, overlay
+averages, monitor mapping, 30-second side-label retention, hero portraits, accept
+button detection, and repeated accept / draft-transition behavior. Capture and
+live-match timing still depend on the desktop and game state.
+
 Older `test_core.py` and `gui_smoke.py` describe the pre-rollback API and need migration before the complete historical test suite can be used.
 
 ## Experimental overlay (KDE / XWayland, 5120×1440)
 
 Press **Meta+F9** to start a 435-second (7m15s) overlay session; press it again to stop. Alternatively use **Start overlay** in the screenshot helper, then return to Dota. Install the optional shortcut with `python3 scripts/install_overlay_shortcut.py`. The separate overlay process updates every 7 seconds while the Dota window is active. **Stop overlay** in the helper or the tray menu stops it; the tray also offers Pause.
 
-- Only confirmed percentages are drawn. No `?`, frames, averages or editing controls are drawn over the game. Correct names in screenshot mode.
+- Confirmed skill percentages and player build `AVG` labels (with recognized-slot coverage) are drawn. No `?` or editing controls are drawn over the game. Correct names in screenshot mode.
 - The transparent window does not accept input or keyboard focus. It hides when Dota loses focus ; previous percentages remain visible during capture and recognition, then update together. A shared capture lock prevents clashes with Meta+F8.
 - Coordinates are obtained by reversing the existing ultrawide screenshot crop, then mapping physical capture pixels to the Dota client rectangle reported by KWin, using the named output to translate into Qt's monitor coordinates at fractional scaling. The screenshot grid and recognizer are unchanged.
-- A draft-bracket image check suppresses labels on other game screens. This is heuristic, not game-state integration.
+- When the draft board disappears, the last confirmed side percentages and `AVG` labels remain for 30 seconds; central-board labels are removed. The same grace period applies when the session timer expires with side labels available. Draft detection is based on image brackets, not game-state integration.
 - Requires system Python with PyQt6 and QtDBus, KDE KWin scripting, XWayland, and Spectacle. Recognition runs in the same Python runtime as the screenshot helper. No packages or persistent KWin settings are installed. The temporary read-only observer is unloaded when the overlay exits.
 - Current calibration is **32:9 / 5120×1440**. Fullscreen stacking, mixed monitor scaling and physical click-through still need confirmation in the user's live game; this is an experimental mode, not a replacement for screenshots.
 
@@ -130,3 +141,13 @@ without learned corrections (previous official portraits: zero on these crops).
 All twelve top candidates are correct; Bristleback, Rubick and Lion still require
 manual confirmation in this fixture. Screenshot-mode corrections continue to save
 automatically. Ability templates, capture coordinates and the grid are unchanged.
+
+### Subtle draft hints
+
+The three highest win rates among recognized central-board choices (heroes and
+abilities together) have a pale solid underline. Up to three other abilities
+with win rate above 50% and average pick position 15 or later have a muted dotted
+underline. The latter is a simple late-pick hint, **not Windrun's model Value**
+and not a guarantee that an ability will remain available. Owned side skills
+and uncertain matches are excluded. Both screenshot and overlay modes use these
+hints; existing percentage colors and grid coordinates are unchanged.

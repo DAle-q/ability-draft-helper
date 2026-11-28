@@ -3,7 +3,8 @@ import sys
 import json
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from recognizer import prepare_image, Recognizer, winrate_color
+from recognizer import prepare_image, Recognizer, winrate_color, build_averages
+from highlights import select_highlights
 from PIL import Image
 import numpy as np
 
@@ -25,9 +26,18 @@ def recognize_overlay(path):
         hits+=int(((rgb[:,:,1]>rgb[:,:,0]*1.25)&(rgb[:,:,1]>rgb[:,:,2]*1.08)&(rgb[:,:,1]>65)).sum()>12)
     if hits<2:return {'width':w,'height':h,'labels':[],'status':'Waiting for draft board'}
     results=Recognizer().recognize(board)
+    marks=select_highlights(results)
     labels=[{'x':left+r['x'],'y':top+r['y']+22*board.width/2048,
-             'text':f"{r['winrate']*100:.1f}%",'color':winrate_color(r['winrate'])}
-            for r in results if r['accepted']]
+             'text':f"{r['winrate']*100:.1f}%",'color':winrate_color(r['winrate']),'highlight':marks.get(i),'side':'player' in r}
+            for i,r in enumerate(results) if r['accepted']]
+    for player,(average,count) in build_averages(results).items():
+        if average is None:
+            continue
+        members=[r for r in results if r.get('player')==player]
+        labels.append({'x':left+min(r['x'] for r in members)-27*board.width/2048,
+                       'y':top+members[0]['y']-58*board.width/2048,
+                       'text':f'AVG {average*100:.1f}%  {count}/4',
+                       'color':winrate_color(average),'align':'left','side':True})
     return {'width':w,'height':h,'font':15*board.width/2048,'labels':labels,
             'status':f'{len(labels)} percentages'}
 

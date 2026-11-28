@@ -11,3 +11,6 @@ outputs/
 state/
 
 data/learned-icons/*.lock
+
+# Personal icon corrections stay on this computer.
+data/learned-icons/corrections.json

@@ -3,6 +3,7 @@ from pathlib import Path
 import json
 import numpy as np
 from learning import Learning
+from highlights import select_highlights
 from PIL import Image, ImageDraw, ImageFont
 ROOT=Path(__file__).resolve().parent
 
@@ -53,7 +54,7 @@ def slots(w,h):
 class Recognizer:
     def __init__(self, learned_dir=None):
         self.learning=Learning(learned_dir or ROOT/'data/learned-icons')
-        data=json.loads((ROOT/'data/windrun-7.41f.json').read_text())
+        data=json.loads((ROOT/'data/windrun-7.42.json').read_text())
         manifest=json.loads((ROOT/'data/icon-manifest.json').read_text())
         rows={r['abilityId']:r for r in data['abilityStats']}
         self.rows=rows
@@ -128,13 +129,23 @@ def annotate(im,results):
     out=im.convert('RGB').copy();d=ImageDraw.Draw(out);scale=im.width/2048
     try: font=ImageFont.truetype('/usr/share/fonts/TTF/DejaVuSans-Bold.ttf',max(12,int(15*scale)))
     except OSError: font=ImageFont.load_default(size=max(12,int(15*scale)))
-    for r in results:
+    marks=select_highlights(results)
+    for index,r in enumerate(results):
         text=f"{r['winrate']*100:.1f}%" if r['accepted'] else '?'
         color=winrate_color(r['winrate']) if r['accepted'] else '#d5d9df'
         x=r['x'];y=r['y']+22*scale
         box=d.textbbox((0,0),text,font=font);tw=box[2];th=box[3]-box[1]
         d.rounded_rectangle((x-tw/2-5*scale,y,x+tw/2+5*scale,y+th+8*scale),radius=3*scale,fill='#121a24',outline=color)
         d.text((x-tw/2,y+3*scale-box[1]),text,font=font,fill=color)
+        mark=marks.get(index)
+        if mark:
+            line_y=y+th+6*scale
+            if mark=='top':
+                d.line((x-tw/2,line_y,x+tw/2,line_y),fill='#e7faff',width=max(1,round(2*scale)))
+            else:
+                for offset in range(0,round(tw),max(2,round(6*scale))):
+                    d.line((x-tw/2+offset,line_y,min(x+tw/2,x-tw/2+offset+2*scale),line_y),fill='#88a6aa',width=max(1,round(scale)))
+
     for player,(average,count) in build_averages(results).items():
         members=[r for r in results if r.get('player')==player]
         x=min(r['x'] for r in members)-27*scale
