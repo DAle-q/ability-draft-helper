@@ -8,6 +8,7 @@ import tkinter as tk
 from tkinter import ttk,filedialog,messagebox
 from PIL import Image,ImageTk
 from instance import Instance
+from draft_config import PATCH, UPDATED
 from hero_names import resolve
 from recognizer import Recognizer,annotate,ROOT,prepare_image
 
@@ -24,7 +25,7 @@ class App:
         self.savebutton=ttk.Button(bar,text='Save PNG',command=self.save,state='disabled');self.savebutton.pack(side='left',padx=10)
         ttk.Button(bar,text='Start overlay',command=self.start_overlay).pack(side='left',padx=6)
         ttk.Button(bar,text='Stop overlay',command=self.stop_overlay).pack(side='left')
-        ttk.Label(bar,text='Windrun · 7.42 · updated 2026-11-28').pack(side='right')
+        ttk.Label(bar,text=f'Windrun · {PATCH} · updated {UPDATED}').pack(side='right')
         self.status=tk.StringVar(value='Open a draft screenshot. Click an icon to correct its name.')
         ttk.Label(root,textvariable=self.status,padding=8).pack(fill='x')
         self.canvas=tk.Canvas(root,bg='#121923',highlightthickness=0);self.canvas.pack(fill='both',expand=True)

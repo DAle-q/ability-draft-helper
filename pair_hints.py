@@ -1,12 +1,11 @@
-"""Windrun 7.42 pairs, indexed by unordered ability IDs."""
+"""Windrun pairs, indexed by unordered ability IDs."""
 import json
 from itertools import combinations
-from pathlib import Path
+from draft_config import PAIRS_PATH, stats
 
-DATA = Path(__file__).parent/'data'
 PAIRS = {tuple(sorted((a,b))):rate for a,b,rate,_ in
-         json.loads((DATA/'pairs-7.42.json').read_text())}
-ROWS = {r['abilityId']:r for r in json.loads((DATA/'windrun-7.42.json').read_text())['abilityStats']}
+         json.loads(PAIRS_PATH.read_text())}
+ROWS = stats()
 
 
 def pair_groups(results, me=None):

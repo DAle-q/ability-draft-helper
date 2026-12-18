@@ -35,14 +35,22 @@ class Learning:
             finally:
                 if os.path.exists(name):os.unlink(name)
 
-    def match(self, samples, hero):
-        scores={}
+    def templates(self):
+        # One snapshot per frame. A correction is visible on the next scan.
+        groups = {False: [], True: []}
         for v in self.read().values():
-            if v['hero']!=hero:continue
-            a=np.asarray(v['pixels'],dtype=np.float32)/255
-            a=(a-a.mean())/(a.std()+.10)
+            a = np.asarray(v['pixels'], dtype=np.float32)/255
+            a = (a-a.mean())/(a.std()+.10)
+            groups[v['hero']].append((v['abilityId'], a))
+        return groups
+
+    def match(self, samples, hero, templates=None):
+        if templates is None:
+            templates = self.templates()
+        scores = {}
+        for ident, a in templates[hero]:
             score=float(((samples-a)**2).mean(axis=1).min())
-            ident=v['abilityId'];scores[ident]=min(score,scores.get(ident,float('inf')))
+            scores[ident]=min(score,scores.get(ident,float('inf')))
         order=sorted(scores,key=scores.get)
         if order and scores[order[0]]<.10 and (len(order)==1 or scores[order[1]]-scores[order[0]]>.04):
             return order[0]

@@ -6,7 +6,9 @@ import struct
 import urllib.request
 import urllib.error
 
-ROOT = Path(__file__).resolve().parents[1]
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from draft_config import ROOT, STATS_PATH
 BASE = 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/'
 
 def download(row):
@@ -41,7 +43,7 @@ def download(row):
         return {**result, 'status': 'error', 'error': str(exc)}
 
 if __name__ == '__main__':
-    data = json.loads((ROOT / 'data/windrun-7.42.json').read_text())
+    data = json.loads(STATS_PATH.read_text())
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
         results = list(pool.map(download, data['abilityStats']))
     (ROOT / 'data/icon-manifest.json').write_text(json.dumps(results, ensure_ascii=False, indent=2))

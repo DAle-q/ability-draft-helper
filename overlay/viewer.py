@@ -8,6 +8,8 @@ from PyQt6.QtGui import QPainter,QColor,QFont,QPainterPath,QPen,QIcon,QAction
 from PyQt6.QtWidgets import QApplication,QWidget,QSystemTrayIcon,QMenu
 from PyQt6.QtDBus import QDBusConnection,QDBusAbstractAdaptor,QDBusInterface
 ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from draft_config import CAPTURE_INTERVAL_MS, SESSION_MS, SIDE_GRACE_MS, WORKER_TIMEOUT_MS
 SERVICE='io.github.dale.AbilityDraftOverlay'
 from geometry import window_rect
 from panel import draw_pairs
@@ -21,7 +23,7 @@ class Adapter(QDBusAbstractAdaptor):
         return json.dumps({'active':self.parent().current, 'busy':self.parent().busy, 'visible':self.parent().isVisible()})
     @pyqtSlot()
     def beginDraft(self):
-        view=self.parent();view.tracking={};view.grace.stop();view.lifetime.start(435000)
+        view=self.parent();view.tracking={};view.grace.stop();view.lifetime.start(SESSION_MS)
         view.paused=False;view.capture()
     @pyqtSlot()
     def stop(self):QApplication.quit()
@@ -49,11 +51,11 @@ class Overlay(QWidget):
         stop=QAction('Stop overlay',menu);stop.triggered.connect(QApplication.quit);menu.addAction(stop)
         self.menu=menu;self.tray.setContextMenu(menu);self.tray.show()
         self.status('Waiting for Dota draft (3 seconds)')
-        self.timer=QTimer(self);self.timer.timeout.connect(self.capture);self.timer.start(3000)
+        self.timer=QTimer(self);self.timer.timeout.connect(self.capture);self.timer.start(CAPTURE_INTERVAL_MS)
         self.timeout=QTimer(self);self.timeout.setSingleShot(True);self.timeout.timeout.connect(self.expired)
         self.adaptor=Adapter(self)
         self.lifetime=QTimer(self);self.lifetime.setSingleShot(True)
-        self.lifetime.timeout.connect(self.session_expired);self.lifetime.start(435000)
+        self.lifetime.timeout.connect(self.session_expired);self.lifetime.start(SESSION_MS)
         self.grace=QTimer(self);self.grace.setSingleShot(True)
         self.grace.timeout.connect(QApplication.quit)
     def keep_side_percentages(self):
@@ -64,7 +66,7 @@ class Overlay(QWidget):
             return False
         self.data={**self.data,'labels':labels,'pairs':[]}
         if not self.grace.isActive():
-            self.grace.start(30000)
+            self.grace.start(SIDE_GRACE_MS)
         self.update()
         return True
     def session_expired(self):
@@ -95,7 +97,7 @@ class Overlay(QWidget):
         QTimer.singleShot(120,self.take_capture)
     def take_capture(self):
         if self.snapshot!=self.current or self.paused:self.busy=False;self.release_capture();return
-        self.stage='capture';self.timeout.start(30000)
+        self.stage='capture';self.timeout.start(WORKER_TIMEOUT_MS)
         self.proc.setProcessEnvironment(self.native_environment())
         self.proc.start('spectacle',['--background','--activewindow','--no-decoration','--no-shadow','--nonotify','--output',self.file])
     def release_capture(self):
@@ -116,7 +118,7 @@ class Overlay(QWidget):
             if code:self.status(self.proc.readAllStandardError().data().decode(errors='replace')[-240:] or 'Capture failed')
             return
         if self.stage=='capture':
-            self.stage='recognize';self.timeout.start(30000)
+            self.stage='recognize';self.timeout.start(WORKER_TIMEOUT_MS)
             self.proc.start(self.python,[str(ROOT/'overlay/worker.py'),self.file,json.dumps(self.tracking)]);return
         self.busy=False
         try:

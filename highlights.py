@@ -1,12 +1,5 @@
 """Small visual hints; late picks are a heuristic, not Windrun model Value."""
-from functools import lru_cache
-from pathlib import Path
-import json
-
-@lru_cache(maxsize=1)
-def stats():
-    data=json.loads((Path(__file__).parent/'data/windrun-7.42.json').read_text())
-    return {r['abilityId']:r for r in data['abilityStats']}
+from draft_config import stats
 
 def select_highlights(results):
     # Only choices still recognized on the central board, never owned side skills.

@@ -1,55 +1,52 @@
+"""Regression checks for the calibrated board and private manual corrections."""
+import hashlib
 import json
-import sys
 import tempfile
 import unittest
-from pathlib import Path
-from PIL import Image
+from unittest.mock import patch
+
 import numpy as np
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from recognizer import Recognizer, slots, recommendations, annotate
-from capture import prepare_capture
+from PIL import Image
+
+from draft_layout import board_box, prepare_image, slots, side_slots
+from recognizer import Recognizer, annotate
+
 
 class CoreTests(unittest.TestCase):
-    def test_layout_and_ranking(self):
-        rows=slots(800,699,'board')
-        self.assertEqual([sum(r['kind']==k for r in rows) for k in ['ultimate','standard','hero']],[12,36,12])
-        for r in rows:r.update(accepted=True,available=True,winrate=.5,abilityId=r['slot'])
-        rows[0]['winrate']=.75;rows[1]['winrate']=.99;rows[1]['available']=False
-        rows[12]['winrate']=1 # hero must never rank
-        rows[13]['winrate']=.95;rows[13]['accepted']=False
-        rows[14]['winrate']=.7;rows[15]['winrate']=.8;rows[16]['winrate']=.9
-        self.assertEqual(recommendations(rows),{0:1,16:1,15:2,14:3})
-        out=annotate(Image.new('RGB',(800,699)),rows)
-        self.assertEqual(out.size,(800,699))
+    def test_reference_grid(self):
+        image = prepare_image(Image.new('RGB', (5120, 1440)))
+        self.assertEqual(board_box(5120, 1440), (1160, 36, 3912, 1404))
+        self.assertEqual(image.size, (2752, 1368))
+        board = slots(*image.size)
+        players = side_slots(*image.size)
+        self.assertEqual((len(board), sum(s[2] for s in board), len(players)), (60, 12, 40))
+        # All 100 positions and player indices from the pre-refactor release.
+        digest = hashlib.sha256(json.dumps(board + players).encode()).hexdigest()
+        self.assertEqual(digest, '96e251fa486f025d49f3a7c6eb501fda82367c60079869ba8f2ed7e2e8a22d5c')
 
     def test_learning_survives_restart_and_moves_with_icon(self):
-        with tempfile.TemporaryDirectory() as d:
-            e=Recognizer(d);board=Image.new('RGB',(800,699),'#303030');positions=slots(800,699,'board')
-            rng=np.random.default_rng(17)
-            icon=Image.fromarray(rng.integers(40,230,(48,48,3),dtype=np.uint8))
-            a=positions[0];b=positions[7]
-            for p in [a,b]:board.paste(icon,(int(p['x']-24),int(p['y']-24)))
-            choices=e.choices('ultimate');identity=choices[0]['abilityId']
-            digest=e.learn(board,a,identity)
-            e=Recognizer(d);results=e.recognize(board,'board')
-            for i in [0,7]:
-                self.assertTrue(results[i]['accepted']);self.assertEqual(results[i]['abilityId'],identity);self.assertEqual(results[i]['source'],'learned')
-            self.assertEqual(len(e.examples),1)
-            # Reassigning the same picture replaces its old label, rather than creating contradictory examples.
-            replacement=choices[1]['abilityId'];self.assertEqual(e.learn(board,a,replacement),digest)
-            self.assertEqual(len(e.examples),1)
-            self.assertEqual(Recognizer(d).recognize(board,'board')[7]['abilityId'],replacement)
-            self.assertTrue(e.forget(board,a));self.assertEqual(len(Recognizer(d).examples),0)
-            with self.assertRaises(ValueError):e.learn(board,{**a,'available':False},identity)
-
-    def test_capture_calibration(self):
-        image=Image.new('RGB',(2000,1000))
-        crop,mode=prepare_capture(image,{})
-        self.assertEqual(mode,'calibrate')
-        settings={'captureRect':[.25,.1,.75,.9],'sourceAspect':2}
-        crop,mode=prepare_capture(image,settings)
-        self.assertEqual((crop.size,mode),((1000,800),'board'))
-        self.assertEqual(prepare_capture(Image.new('RGB',(1000,1000)),settings)[1],'calibrate')
-        self.assertEqual(prepare_capture(image,{**settings,'captureRect':[-1,0,1,1]})[1],'calibrate')
-
-if __name__=='__main__':unittest.main()
+        with tempfile.TemporaryDirectory() as directory:
+            engine = Recognizer(directory)
+            board = Image.new('RGB', (2048, 1018))
+            icon = Image.fromarray(np.random.default_rng(17).integers(
+                40, 230, (12, 12, 3), dtype=np.uint8)).resize((48, 48))
+            positions = slots(*board.size)
+            for i in (0, 7):
+                x, y, _ = positions[i]
+                board.paste(icon, (int(x)-24, int(y)-24))
+            first, second = [k for k, v in engine.rows.items() if k > 0 and v.get('isUltimate')][:2]
+            slot = dict(x=positions[0][0], y=positions[0][1], hero=False)
+            engine.learn(board, slot, first)
+            engine = Recognizer(directory)
+            with patch.object(engine.learning, 'read', wraps=engine.learning.read) as read:
+                rows = engine.recognize(board)
+                read.assert_called_once_with()
+            for i in (0, 7):
+                self.assertTrue(rows[i]['accepted'])
+                self.assertEqual(rows[i]['abilityId'], first)
+            self.assertEqual(annotate(board, rows, {}).size, board.size)
+            engine.learn(board, slot, second)
+            self.assertEqual(len(engine.learning.read()), 1)
+            self.assertEqual(engine.recognize(board)[7]['abilityId'], second)
+            with self.assertRaises(ValueError):
+                engine.learn(Image.new('RGB', board.size), slot, first)

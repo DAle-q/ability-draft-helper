@@ -59,3 +59,11 @@ def hero_slots(assigned, scale):
                  x=(276 if int(p)<5 else 1805)*scale,
                  y=(187+167*(int(p)%5))*scale,winrate=ROWS[k]['winrate'])
             for p,k in assigned.items()]
+
+
+def apply_assignments(results, assigned, scale):
+    """Hide picked heroes on the board without modifying raw recognition."""
+    taken = set(assigned.values())
+    board = [dict(r, accepted=False) if r['hero'] and r['abilityId'] in taken
+             else r for r in results]
+    return board, hero_slots(assigned, scale)

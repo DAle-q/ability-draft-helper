@@ -3,9 +3,10 @@ import sys
 import json
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from recognizer import prepare_image, Recognizer, winrate_color, build_averages
+from draft_layout import board_box
+from recognizer import Recognizer, winrate_color, build_averages
 from pair_hints import panel_rows
-from hero_names import resolve, hero_slots
+from hero_names import resolve, apply_assignments
 from highlights import select_highlights
 from PIL import Image
 import numpy as np
@@ -18,9 +19,9 @@ def recognize_overlay(path, previous=None):
     w,h=raw.size
     if abs(w/h - 5120/1440) > .03:
         raise ValueError('Overlay currently calibrated for a 32:9 Dota window.')
-    scale=h/1018*.95
-    left=round(w/2-1042*scale);top=round(h*.025)
-    board=prepare_image(raw)
+    box = board_box(w, h)
+    left, top = box[:2]
+    board = raw.crop(box)
     # Draft brackets: guard against drawing guesses over actual gameplay/menu.
     a=np.asarray(board.resize((2048,1018)))
     hits=0
@@ -33,11 +34,7 @@ def recognize_overlay(path, previous=None):
     unit=board.width/2048
     tracking=observe(a,results,previous,time.monotonic(),unit)
     tracking['heroes']=resolve(board,tracking['heroes'])
-    heroes=hero_slots(tracking['heroes'],unit)
-    assigned=set(tracking['heroes'].values())
-    for r in results:
-        if r['hero'] and r['abilityId'] in assigned:
-            r['accepted']=False
+    results, heroes = apply_assignments(results, tracking['heroes'], unit)
     marks=select_highlights(results)
     labels=[{'x':left+r['x'],'y':top+r['y']+22*board.width/2048,
              'text':f"{r['winrate']*100:.1f}%",'color':winrate_color(r['winrate']),'highlight':marks.get(i),'side':'player' in r}
