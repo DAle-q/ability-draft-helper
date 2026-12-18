@@ -3,9 +3,40 @@ import json
 from itertools import combinations
 from draft_config import PAIRS_PATH, stats
 
-PAIRS = {tuple(sorted((a,b))):rate for a,b,rate,_ in
-         json.loads(PAIRS_PATH.read_text())}
 ROWS = stats()
+PAIRS = {tuple(sorted((a, b))): (rate, picks)
+         for a, b, rate, picks in json.loads(PAIRS_PATH.read_text())}
+NATIVE = {}
+for ident, row in ROWS.items():
+    if ident > 0 and row.get('ownerHero'):
+        NATIVE.setdefault(-row['ownerHero'], []).append(ident)
+
+
+def possible_third(hero, skill):
+    """Two strong links suggest a confounder, not a measured triple."""
+    for native in NATIVE.get(hero, ()):
+        if native == skill:
+            continue
+        body_rate, _ = PAIRS.get((hero, native), (0, 0))
+        combo_rate, _ = PAIRS.get(tuple(sorted((native, skill))), (0, 0))
+        if body_rate >= .55 and combo_rate >= .60:
+            return True
+    return False
+
+
+def ranking_score(a, b, rate, picks):
+    """Shrink the observed lift toward the mean of the two solo rates.
+
+    Heuristic weights in equivalent games, not estimated win probabilities.
+    At 400 games a skill pair retains half its lift. Hero associations get
+    less weight, especially when a native skill could explain the result.
+    """
+    a, b = sorted((a, b))
+    baseline = (ROWS[a]['winrate'] + ROWS[b]['winrate']) / 2
+    prior = 400
+    if a < 0:
+        prior = 1600 if possible_third(a, b) else 800
+    return baseline + (rate - baseline) * picks / (picks + prior)
 
 
 def pair_options(results, me=None):
@@ -30,7 +61,7 @@ def pair_options(results, me=None):
 
     options = []
     for a,b in combinations(slots,2):
-        rate = PAIRS.get(tuple(sorted((a,b))))
+        rate, picks = PAIRS.get(tuple(sorted((a,b))), (0, 0))
         if not rate or rate < .55 or rate <= max(slots[a]['winrate'],slots[b]['winrate']):
             continue
         if 'player' in slots[b]:
@@ -52,7 +83,7 @@ def pair_options(results, me=None):
             kind = 'deny'
         else:
             kind = 'other'
-        options.append((kind,rate,a,b))
+        options.append((kind,rate,a,b,ranking_score(a, b, rate, picks)))
 
     return slots, options
 
@@ -68,7 +99,7 @@ def pair_groups(results, me=None):
     used = set()
     groups = {}
     links = 0
-    for kind,rate,a,b in sorted(options,key=lambda o:(list(colors).index(o[0]),-o[1])):
+    for kind,rate,a,b,_ in sorted(options,key=lambda o:(list(colors).index(o[0]),-o[4])):
         if kind=='open' and (kind,b) in groups:
             a,b = b,a
         key = kind,a
@@ -94,12 +125,12 @@ def panel_rows(results, me=None):
     rows = []
     for kind in ('mine', 'open', 'deny'):
         links = {}
-        for category, rate, a, b in options:
+        for category, rate, a, b, score in options:
             if category != kind or (kind == 'deny' and rate < .60):
                 continue
-            links.setdefault(a, []).append((b, rate))
+            links.setdefault(a, []).append((b, rate, score))
             if kind == 'open':
-                links.setdefault(b, []).append((a, rate))
+                links.setdefault(b, []).append((a, rate, score))
 
         # For a free pair, prefer the endpoint with more alternatives on ties.
         limit = 2 if kind == 'deny' else 8
@@ -107,12 +138,13 @@ def panel_rows(results, me=None):
             if len(rows) == 8:
                 return rows
             def priority(a):
-                return (max(rate for _, rate in links[a]), len(links[a]))
+                return (max(score for _, _, score in links[a]), len(links[a]))
 
             if not links:
                 break
             anchor = max(links, key=priority)
-            partners = sorted(links.pop(anchor), key=lambda item: -item[1])[:3]
+            best = sorted(links.pop(anchor), key=lambda item: -item[2])[:3]
+            partners = [(b, rate) for b, rate, _ in best]
             rows.append(dict(kind=kind, color=COLORS[kind], anchor=anchor,
                              partners=partners))
             if kind == 'open':
