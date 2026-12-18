@@ -39,6 +39,14 @@ def ranking_score(a, b, rate, picks):
     return baseline + (rate - baseline) * picks / (picks + prior)
 
 
+def fits_build(picks, ident):
+    if ident < 0:
+        return not any(k < 0 for k in picks)
+    ult = bool(ROWS[ident].get('isUltimate'))
+    count = sum(k > 0 and bool(ROWS[k].get('isUltimate')) == ult for k in picks)
+    return count < (1 if ult else 3)
+
+
 def pair_options(results, me=None):
     slots = {}
     owned = {}
@@ -53,11 +61,7 @@ def pair_options(results, me=None):
             slots.setdefault(ident,r)
 
     def fits(player, ident, extra=()):
-        picks = [*owned.get(player,[]), *extra]
-        if ident < 0:
-            return not any(k<0 for k in picks)
-        ult = ROWS[ident].get('isUltimate')
-        return sum(k>0 and ROWS[k].get('isUltimate')==ult for k in picks) < (1 if ult else 3)
+        return fits_build([*owned.get(player, []), *extra], ident)
 
     options = []
     for a,b in combinations(slots,2):
@@ -126,43 +130,62 @@ def earlier_pick(a, b):
     return a if left < right else b
 
 
+def fallback_picks(slots, me):
+    """Score legal choices against known picks, never invent a pair WR."""
+    build = [k for k, r in slots.items() if k in ROWS and me is not None and r.get('player') == me]
+    choices = []
+    pairs = []
+    for b, row in slots.items():
+        if b not in ROWS or 'player' in row or not fits_build(build, b):
+            continue
+        solo = row['winrate']
+        lifts = []
+        for a in build:
+            data = PAIRS.get(tuple(sorted((a, b))))
+            if not data:
+                continue
+            rate, picks = data
+            score = ranking_score(a, b, rate, picks)
+            lifts.append(score - (ROWS[a]['winrate'] + solo) / 2)
+            if rate > max(.50, solo, ROWS[a]['winrate']):
+                pairs.append(('mine', rate, a, b, score))
+        choices.append((solo + sum(lifts) / max(1, len(lifts)), b, solo))
+    choices.sort(reverse=True)
+    return pairs, [(b, solo) for _, b, solo in choices[:3]]
+
+
 def panel_rows(results, me=None):
-    """One anchor per row. Each partner has its own pair win rate."""
-    _, options = pair_options(results, me)
+    """Group alternatives only when they share the same first pick."""
+    slots, options = pair_options(results, me)
     rows = []
+    singles = []
+    if not any(o[0] == 'mine' for o in options):
+        extra, singles = fallback_picks(slots, me)
+        if any(o[0] == 'open' for o in options):
+            singles = []
+        else:
+            options = options + extra
+
     for kind in ('mine', 'open', 'deny'):
+        if kind == 'deny' and singles and len(rows) < 8:
+            rows.append(dict(kind='solo', color='#e2edf4', partners=singles))
         links = {}
         for category, rate, a, b, score in options:
             if category != kind or (kind == 'deny' and rate < .60):
                 continue
+            if kind == 'open' and earlier_pick(a, b) == b:
+                a, b = b, a
             links.setdefault(a, []).append((b, rate, score))
-            if kind == 'open':
-                links.setdefault(b, []).append((a, rate, score))
 
-        # For a free pair, prefer the endpoint with more alternatives on ties.
-        limit = 2 if kind == 'deny' else 8
-        for _ in range(limit):
-            if len(rows) == 8:
-                return rows
-            def priority(a):
-                return (max(score for _, _, score in links[a]), len(links[a]))
+        def priority(anchor):
+            return max(score for _, _, score in links[anchor]), len(links[anchor])
 
-            if not links:
-                break
-            anchor = max(links, key=priority)
-            best = sorted(links.pop(anchor), key=lambda item: -item[2])[:3]
-            partners = [(b, rate) for b, rate, _ in best]
+        limit = min(8 - len(rows), 2 if kind == 'deny' else 8)
+        for anchor in sorted(links, key=priority, reverse=True)[:limit]:
+            best = sorted(links[anchor], key=lambda item: -item[2])[:3]
             rows.append(dict(kind=kind, color=COLORS[kind], anchor=anchor,
                              solo=ROWS.get(anchor, {}).get('winrate'),
-                             first=[earlier_pick(anchor, b) for b, _ in partners]
-                             if kind == 'open' else [],
-                             partners=partners))
-            if kind == 'open':
-                # Remove the reverse direction, including overflow alternatives.
-                for key in list(links):
-                    links[key] = [item for item in links[key] if item[0] != anchor]
-                    if not links[key]:
-                        del links[key]
+                             partners=[(b, rate) for b, rate, _ in best]))
     return rows
 
 

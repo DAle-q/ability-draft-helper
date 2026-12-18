@@ -45,6 +45,14 @@ def draw_pairs(p, pairs, width, height):
         if i:
             p.fillRect(20, y-14, 770, 1, QColor('#364551'))
         p.fillRect(14, y, 5, 80, color)
+        if row['kind'] == 'solo':
+            p.setPen(color)
+            for j, (ident, rate) in enumerate(row['partners']):
+                x = 44 + 258*j
+                draw_icon(x, y, ident)
+                p.drawText(QRect(x+90, y, 132, 80), Qt.AlignmentFlag.AlignCenter,
+                           f'{rate:.1%}')
+            continue
         draw_icon(30, y-10, row['anchor'])
         p.save()
         small = QFont(font)
@@ -60,13 +68,6 @@ def draw_pairs(p, pairs, width, height):
         for j, (ident, rate) in enumerate(row['partners']):
             x = 158 + 218*j
             draw_icon(x, y, ident)
-            first = row.get('first', [])
-            if first and first[j] is not None:
-                arrow = '←' if first[j] == row['anchor'] else '→'
-                p.save()
-                p.setPen(QColor('#ffd776'))
-                p.drawText(QRect(x+88, y+52, 104, 32), Qt.AlignmentFlag.AlignCenter, arrow)
-                p.restore()
             p.drawText(QRect(x+88, y, 125, 80), Qt.AlignmentFlag.AlignVCenter |
                        Qt.AlignmentFlag.AlignLeft, f'{rate:.1%}')
     p.restore()
