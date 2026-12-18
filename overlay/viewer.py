@@ -10,6 +10,7 @@ from PyQt6.QtDBus import QDBusConnection,QDBusAbstractAdaptor,QDBusInterface
 ROOT=Path(__file__).resolve().parents[1]
 SERVICE='io.github.dale.AbilityDraftOverlay'
 from geometry import window_rect
+from panel import draw_pairs
 
 @pyqtClassInfo('D-Bus Interface',SERVICE)
 class Adapter(QDBusAbstractAdaptor):
@@ -20,7 +21,7 @@ class Adapter(QDBusAbstractAdaptor):
         return json.dumps({'active':self.parent().current, 'busy':self.parent().busy, 'visible':self.parent().isVisible()})
     @pyqtSlot()
     def beginDraft(self):
-        view=self.parent();view.grace.stop();view.lifetime.start(435000)
+        view=self.parent();view.tracking={};view.grace.stop();view.lifetime.start(435000)
         view.paused=False;view.capture()
     @pyqtSlot()
     def stop(self):QApplication.quit()
@@ -35,6 +36,7 @@ class Overlay(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.setWindowTitle('Ability Draft Overlay')
+        self.tracking={}
         self.python=python;self.current=None;self.snapshot=None;self.data=None
         self.busy=False;self.paused=False;self.capture_lock=None;self.stage='';self.proc=QProcess(self)
         self.proc.finished.connect(self.finished)
@@ -46,8 +48,8 @@ class Overlay(QWidget):
         pause.toggled.connect(self.pause);menu.addAction(pause)
         stop=QAction('Stop overlay',menu);stop.triggered.connect(QApplication.quit);menu.addAction(stop)
         self.menu=menu;self.tray.setContextMenu(menu);self.tray.show()
-        self.status('Waiting for Dota draft (7 seconds)')
-        self.timer=QTimer(self);self.timer.timeout.connect(self.capture);self.timer.start(7000)
+        self.status('Waiting for Dota draft (3 seconds)')
+        self.timer=QTimer(self);self.timer.timeout.connect(self.capture);self.timer.start(3000)
         self.timeout=QTimer(self);self.timeout.setSingleShot(True);self.timeout.timeout.connect(self.expired)
         self.adaptor=Adapter(self)
         self.lifetime=QTimer(self);self.lifetime.setSingleShot(True)
@@ -60,7 +62,7 @@ class Overlay(QWidget):
         labels=[label for label in self.data['labels'] if label.get('side')]
         if not labels:
             return False
-        self.data={**self.data,'labels':labels}
+        self.data={**self.data,'labels':labels,'pairs':[]}
         if not self.grace.isActive():
             self.grace.start(30000)
         self.update()
@@ -115,7 +117,7 @@ class Overlay(QWidget):
             return
         if self.stage=='capture':
             self.stage='recognize';self.timeout.start(30000)
-            self.proc.start(self.python,[str(ROOT/'overlay/worker.py'),self.file]);return
+            self.proc.start(self.python,[str(ROOT/'overlay/worker.py'),self.file,json.dumps(self.tracking)]);return
         self.busy=False
         try:
             data=json.loads(bytes(self.proc.readAllStandardOutput()))
@@ -135,6 +137,7 @@ class Overlay(QWidget):
             origin=screen.geometry().topLeft()
             self.setGeometry(*window_rect(g,(origin.x(),origin.y())))
             if self.lifetime.isActive():self.grace.stop()
+            self.tracking=data.get("tracking",{})
             self.data=data
             self.show();self.raise_();self.update()
         except Exception as exc:self.status(str(exc))
@@ -143,6 +146,7 @@ class Overlay(QWidget):
         p=QPainter(self);p.setRenderHint(QPainter.RenderHint.Antialiasing)
         sx=self.width()/self.data['width'];sy=self.height()/self.data['height']
         font=QFont('DejaVu Sans');font.setBold(True);font.setPixelSize(max(12,round(self.data['font']*sy)))
+        draw_pairs(p,self.data.get('pairs',[]),self.width(),self.height())
         for label in self.data['labels']:
             path=QPainterPath();path.addText(0,0,font,label['text']);bounds=path.boundingRect()
             p.save();p.translate(label['x']*sx-(0 if label.get('align')=='left' else bounds.width()/2),label['y']*sy-bounds.top())

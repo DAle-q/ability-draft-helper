@@ -880,5 +880,10 @@
     "source": "user hero-selection screenshot 2026-09-28",
     "row": 5,
     "column": 19
+  },
+  {
+    "abilityId": -150,
+    "path": "assets/hero-portraits/bex.png",
+    "source": "user draft board 2026-12-18"
   }
 ]

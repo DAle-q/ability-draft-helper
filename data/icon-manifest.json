@@ -7676,5 +7676,77 @@
     "width": 128,
     "height": 128,
     "bytes": 28813
+  },
+  {
+    "abilityId": -150,
+    "name": "Hero: Bex & Bogg",
+    "shortName": "bex",
+    "assetName": "bex",
+    "url": "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/bex.png",
+    "path": "assets/heroes/bex.png",
+    "status": "ok",
+    "width": 256,
+    "height": 144,
+    "bytes": 69279
+  },
+  {
+    "abilityId": 1968,
+    "name": "Cosmic Horrors",
+    "shortName": "bex_cosmic_horrors",
+    "assetName": "bex_cosmic_horrors",
+    "url": "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/abilities/bex_cosmic_horrors.png",
+    "path": "assets/abilities/bex_cosmic_horrors.png",
+    "status": "ok",
+    "width": 128,
+    "height": 128,
+    "bytes": 35076
+  },
+  {
+    "abilityId": 1970,
+    "name": "Eldritch Grasp",
+    "shortName": "bex_eldritch_grasp",
+    "assetName": "bex_eldritch_grasp",
+    "url": "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/abilities/bex_eldritch_grasp.png",
+    "path": "assets/abilities/bex_eldritch_grasp.png",
+    "status": "ok",
+    "width": 128,
+    "height": 128,
+    "bytes": 32563
+  },
+  {
+    "abilityId": 1964,
+    "name": "Shriek of Shuggoth",
+    "shortName": "bex_shriek",
+    "assetName": "bex_shriek",
+    "url": "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/abilities/bex_shriek.png",
+    "path": "assets/abilities/bex_shriek.png",
+    "status": "ok",
+    "width": 128,
+    "height": 128,
+    "bytes": 32663
+  },
+  {
+    "abilityId": 1966,
+    "name": "The Howling Mass",
+    "shortName": "bex_howling_mass",
+    "assetName": "bex_howling_mass",
+    "url": "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/abilities/bex_howling_mass.png",
+    "path": "assets/abilities/bex_howling_mass.png",
+    "status": "ok",
+    "width": 128,
+    "height": 128,
+    "bytes": 39621
+  },
+  {
+    "abilityId": 5441,
+    "name": "Multicast",
+    "shortName": "ogre_magi_multicast",
+    "assetName": "ogre_magi_multicast",
+    "url": "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/abilities/ogre_magi_multicast.png",
+    "path": "assets/abilities/ogre_magi_multicast.png",
+    "status": "ok",
+    "width": 128,
+    "height": 128,
+    "bytes": 34121
   }
 ]

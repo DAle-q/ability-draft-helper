@@ -8,6 +8,7 @@ import tkinter as tk
 from tkinter import ttk,filedialog,messagebox
 from PIL import Image,ImageTk
 from instance import Instance
+from hero_names import resolve
 from recognizer import Recognizer,annotate,ROOT,prepare_image
 
 class App:
@@ -16,7 +17,7 @@ class App:
         self.root=root;root.title('Ability Draft — draft helper');root.geometry('1280x820')
         # Maximize after the window is mapped so KDE applies its work area.
         root.after(0, self.maximize)
-        self.im=None;self.results=[];self.busy=False;self.messages=queue.Queue()
+        self.assigned={};self.im=None;self.results=[];self.busy=False;self.messages=queue.Queue()
         root.after(100,self.poll)
         bar=ttk.Frame(root,padding=12);bar.pack(fill='x')
         self.openbutton=ttk.Button(bar,text='Open screenshot',command=self.open);self.openbutton.pack(side='left')
@@ -59,18 +60,18 @@ class App:
         try:
             im=Image.open(path);im.load();self.im=prepare_image(im.convert('RGB'))
         except Exception as exc:messagebox.showerror('Could not open',str(exc));return
-        self.results=[];self.render();self.busy=True;self.openbutton.config(state='disabled');self.savebutton.config(state='disabled');self.status.set('Recognizing icons...')
+        self.assigned={};self.results=[];self.render();self.busy=True;self.openbutton.config(state='disabled');self.savebutton.config(state='disabled');self.status.set('Recognizing icons...')
         def work():
             try:
                 results=self.engine.recognize(self.im)
-                self.messages.put(('done',results))
+                self.messages.put(('done',(results,resolve(self.im))))
             except Exception as exc:
                 self.messages.put(('error',str(exc)))
         threading.Thread(target=work,daemon=True).start()
     def poll(self):
         try:
             kind,value=self.messages.get_nowait()
-            self.done(value) if kind=='done' else self.failed(value)
+            self.done(*value) if kind=='done' else self.failed(value)
         except queue.Empty:pass
         if self.inbox and not self.busy and not self.editing:
             try:
@@ -83,12 +84,13 @@ class App:
         self.root.after(100,self.poll)
     def failed(self,error):
         self.busy=False;self.openbutton.config(state='normal');self.status.set(error)
-    def done(self,results):
+    def done(self,results,assigned=None):
+        if assigned is not None:self.assigned=assigned
         self.results=results;self.busy=False;self.openbutton.config(state='normal');self.savebutton.config(state='normal');self.render()
         n=sum(r['accepted'] for r in results);self.status.set(f'Recognized {n} of {len(results)}. AVG = mean skill win rate, not build win chance. Click an icon to correct it.')
     def render(self):
         if self.im is None:return
-        out=annotate(self.im,self.results);w=max(1,self.canvas.winfo_width());h=max(1,self.canvas.winfo_height());self.scale=min(w/out.width,h/out.height)
+        out=annotate(self.im,self.results,self.assigned);w=max(1,self.canvas.winfo_width());h=max(1,self.canvas.winfo_height());self.scale=min(w/out.width,h/out.height)
         size=(max(1,int(out.width*self.scale)),max(1,int(out.height*self.scale)))
         self.photo=ImageTk.PhotoImage(out.resize(size,Image.Resampling.LANCZOS));self.offset=((w-size[0])/2,(h-size[1])/2)
         self.canvas.delete('all');self.canvas.create_image(*self.offset,anchor='nw',image=self.photo)
@@ -96,7 +98,7 @@ class App:
         if not self.results:return
         path=filedialog.asksaveasfilename(defaultextension='.png',initialfile='ability-draft.png',filetypes=[('PNG','*.png')])
         if path:
-            try:annotate(self.im,self.results).save(path);self.status.set('Saved: '+path)
+            try:annotate(self.im,self.results,self.assigned).save(path);self.status.set('Saved: '+path)
             except Exception as exc:messagebox.showerror('Save error',str(exc))
     def edit(self,event):
         if not self.results or self.busy:return

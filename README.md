@@ -5,7 +5,7 @@ Dota 2 Ability Draft helper with screenshot recognition, a live win-rate overlay
 ## Main shortcuts
 
 - **Win+F8** — capture the draft and open or update the screenshot helper.
-- **Win+F9** — toggle the click-through win-rate overlay; updates every 7 seconds for 7 minutes 15 seconds.
+- **Win+F9** — toggle the click-through win-rate overlay; updates every 3 seconds for 7 minutes 15 seconds.
 - **Win+F10** — toggle auto accept: checks for the Ability Draft acceptance dialog every 5 seconds and presses Enter. Keeps waiting if other players fail to accept, then automatically starts the overlay when the draft is detected. Dota must remain active.
 
 See the setup and requirements for each mode below.
@@ -91,7 +91,7 @@ Older `test_core.py` and `gui_smoke.py` describe the pre-rollback API and need m
 
 ## Experimental overlay (KDE / XWayland, 5120×1440)
 
-Press **Meta+F9** to start a 435-second (7m15s) overlay session; press it again to stop. Alternatively use **Start overlay** in the screenshot helper, then return to Dota. Install the optional shortcut with `python3 scripts/install_overlay_shortcut.py`. The separate overlay process updates every 7 seconds while the Dota window is active. **Stop overlay** in the helper or the tray menu stops it; the tray also offers Pause.
+Press **Meta+F9** to start a 435-second (7m15s) overlay session; press it again to stop. Alternatively use **Start overlay** in the screenshot helper, then return to Dota. Install the optional shortcut with `python3 scripts/install_overlay_shortcut.py`. The separate overlay process updates every 3 seconds while the Dota window is active. **Stop overlay** in the helper or the tray menu stops it; the tray also offers Pause.
 
 - Confirmed skill percentages and player build `AVG` labels (with recognized-slot coverage) are drawn. No `?` or editing controls are drawn over the game. Correct names in screenshot mode.
 - The transparent window does not accept input or keyboard focus. It hides when Dota loses focus ; previous percentages remain visible during capture and recognition, then update together. A shared capture lock prevents clashes with Meta+F8.

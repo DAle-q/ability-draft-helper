@@ -3,6 +3,7 @@ from pathlib import Path
 import json
 import numpy as np
 from learning import Learning
+from pair_hints import pair_hints
 from highlights import select_highlights
 from PIL import Image, ImageDraw, ImageFont
 ROOT=Path(__file__).resolve().parent
@@ -125,12 +126,18 @@ def winrate_color(rate):
                 break
     return '#%02x%02x%02x' % rgb
 
-def annotate(im,results):
+def annotate(im,results,assigned=None):
     out=im.convert('RGB').copy();d=ImageDraw.Draw(out);scale=im.width/2048
     try: font=ImageFont.truetype('/usr/share/fonts/TTF/DejaVuSans-Bold.ttf',max(12,int(15*scale)))
     except OSError: font=ImageFont.load_default(size=max(12,int(15*scale)))
+    from hero_names import resolve, hero_slots
+    if assigned is None:
+        assigned=resolve(im)
+    heroes=hero_slots(assigned,scale)
+    results=[dict(r,accepted=False) if r['hero'] and r['abilityId'] in assigned.values()
+             else r for r in results]
     marks=select_highlights(results)
-    for index,r in enumerate(results):
+    for index,r in enumerate(results+heroes):
         text=f"{r['winrate']*100:.1f}%" if r['accepted'] else '?'
         color=winrate_color(r['winrate']) if r['accepted'] else '#d5d9df'
         x=r['x'];y=r['y']+22*scale
@@ -155,6 +162,11 @@ def annotate(im,results):
         box=d.textbbox((0,0),text,font=font);tw=box[2];th=box[3]-box[1]
         d.rounded_rectangle((x-5*scale,y,x+tw+5*scale,y+th+8*scale),radius=3*scale,fill='#121a24',outline=color)
         d.text((x,y+3*scale-box[1]),text,font=font,fill=color)
+    from draft_tracking import cards
+    me,_,_=cards(np.asarray(im.convert('RGB').resize((2048,1018))))
+    for hint in pair_hints(results+heroes,scale,me):
+        d.text((hint['x'],hint['y']),hint['text'],anchor='mt',font=font,
+               fill=hint['color'],stroke_width=max(1,round(2*scale)),stroke_fill='#101722')
     return out
 
 if __name__=='__main__':

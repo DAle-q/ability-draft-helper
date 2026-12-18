@@ -8830,6 +8830,65 @@
       "name": "Moonlight Shadow",
       "shortName": "mirana_invis",
       "isUltimate": true
+    },
+    {
+      "abilityId": -150,
+      "name": "Hero: Bex & Bogg",
+      "shortName": "bex",
+      "winrate": 0.487,
+      "avgPickPosition": 12,
+      "pickRate": 0.964,
+      "isUltimate": null
+    },
+    {
+      "abilityId": 1968,
+      "name": "Cosmic Horrors",
+      "shortName": "bex_cosmic_horrors",
+      "winrate": 0.49,
+      "avgPickPosition": 25,
+      "pickRate": 0.923,
+      "isUltimate": false,
+      "ownerHero": 150
+    },
+    {
+      "abilityId": 1970,
+      "name": "Eldritch Grasp",
+      "shortName": "bex_eldritch_grasp",
+      "winrate": 0.462,
+      "avgPickPosition": 31.8,
+      "pickRate": 0.788,
+      "isUltimate": false,
+      "ownerHero": 150
+    },
+    {
+      "abilityId": 1964,
+      "name": "Shriek of Shuggoth",
+      "shortName": "bex_shriek",
+      "winrate": 0.47,
+      "avgPickPosition": 21.3,
+      "pickRate": 0.923,
+      "isUltimate": false,
+      "ownerHero": 150
+    },
+    {
+      "abilityId": 1966,
+      "name": "The Howling Mass",
+      "shortName": "bex_howling_mass",
+      "winrate": 0.496,
+      "avgPickPosition": 23.2,
+      "pickRate": 0.914,
+      "isUltimate": true,
+      "ownerHero": 150
+    },
+    {
+      "abilityId": 5441,
+      "name": "Multicast",
+      "shortName": "ogre_magi_multicast",
+      "winrate": 0.473,
+      "avgPickPosition": 6.5,
+      "pickRate": 0.963,
+      "isUltimate": true,
+      "ownerHero": 84
     }
   ]
 }

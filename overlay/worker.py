@@ -4,11 +4,15 @@ import json
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from recognizer import prepare_image, Recognizer, winrate_color, build_averages
+from pair_hints import panel_rows
+from hero_names import resolve, hero_slots
 from highlights import select_highlights
 from PIL import Image
 import numpy as np
+import time
+from draft_tracking import observe
 
-def recognize_overlay(path):
+def recognize_overlay(path, previous=None):
     with Image.open(path) as source:
         raw=source.convert('RGB')
     w,h=raw.size
@@ -26,10 +30,19 @@ def recognize_overlay(path):
         hits+=int(((rgb[:,:,1]>rgb[:,:,0]*1.25)&(rgb[:,:,1]>rgb[:,:,2]*1.08)&(rgb[:,:,1]>65)).sum()>12)
     if hits<2:return {'width':w,'height':h,'labels':[],'status':'Waiting for draft board'}
     results=Recognizer().recognize(board)
+    unit=board.width/2048
+    tracking=observe(a,results,previous,time.monotonic(),unit)
+    tracking['heroes']=resolve(board,tracking['heroes'])
+    heroes=hero_slots(tracking['heroes'],unit)
+    assigned=set(tracking['heroes'].values())
+    for r in results:
+        if r['hero'] and r['abilityId'] in assigned:
+            r['accepted']=False
     marks=select_highlights(results)
     labels=[{'x':left+r['x'],'y':top+r['y']+22*board.width/2048,
              'text':f"{r['winrate']*100:.1f}%",'color':winrate_color(r['winrate']),'highlight':marks.get(i),'side':'player' in r}
-            for i,r in enumerate(results) if r['accepted']]
+            for i,r in enumerate(results+heroes) if r['accepted']]
+    pairs=panel_rows(results+heroes,tracking['me'])
     for player,(average,count) in build_averages(results).items():
         if average is None:
             continue
@@ -38,10 +51,10 @@ def recognize_overlay(path):
                        'y':top+members[0]['y']-58*board.width/2048,
                        'text':f'AVG {average*100:.1f}%  {count}/4',
                        'color':winrate_color(average),'align':'left','side':True})
-    return {'width':w,'height':h,'font':15*board.width/2048,'labels':labels,
+    return {'width':w,'height':h,'tracking':tracking,'pairs':pairs,'font':15*board.width/2048,'labels':labels,
             'status':f'{len(labels)} percentages'}
 
 if __name__=='__main__':
-    try:print(json.dumps(recognize_overlay(sys.argv[1])))
+    try:print(json.dumps(recognize_overlay(sys.argv[1],json.loads(sys.argv[2]) if len(sys.argv)>2 else None)))
     except Exception as exc:
         print(str(exc),file=sys.stderr);sys.exit(1)
