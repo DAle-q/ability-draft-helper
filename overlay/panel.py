@@ -8,7 +8,6 @@ from PyQt6.QtGui import QColor, QFont, QPixmap
 ROOT = Path(__file__).resolve().parents[1]
 ICONS = {m['abilityId']:m for m in json.loads((ROOT/'data/icon-manifest.json').read_text())
          if m['status']=='ok'}
-TITLES = {'mine':'FOR YOU','deny':'DENY','open':'OPEN','built':'BUILT','other':'TAKEN 1/2'}
 
 
 @lru_cache(maxsize=100)
@@ -26,35 +25,32 @@ def draw_pairs(p, pairs, width, height):
     p.setRenderHint(p.RenderHint.SmoothPixmapTransform)
     p.setPen(Qt.PenStyle.NoPen)
     p.setBrush(QColor(9,18,26,228))
-    p.drawRoundedRect(0,0,930,86+108*len(pairs),20,20)
+    p.drawRoundedRect(0, 0, 810, 12 + 108*len(pairs), 20, 20)
 
-    def text(x,y,w,value,color,size,right=False):
-        font=QFont('DejaVu Sans')
-        font.setBold(True)
-        font.setPixelSize(size)
-        p.setFont(font)
-        p.setPen(QColor(color))
-        align=Qt.AlignmentFlag.AlignRight if right else Qt.AlignmentFlag.AlignLeft
-        value=p.fontMetrics().elidedText(value,Qt.TextElideMode.ElideRight,w)
-        p.drawText(QRect(x,y-22,w,44),align|Qt.AlignmentFlag.AlignVCenter,value)
+    def draw_icon(x, y, ident):
+        if ident not in ICONS:
+            return
+        pix = icon(ident)
+        size = min(pix.width(), pix.height())
+        source = QRect((pix.width()-size)//2, (pix.height()-size)//2, size, size)
+        p.drawPixmap(QRect(x, y, 80, 80), pix, source)
 
-    text(26,36,500,'ABILITY PAIRS','#e2edf4',25)
-    text(730,36,174,'PAIR WR','#9fb7c6',20,True)
-    for i,row in enumerate(pairs):
-        y=125+108*i
-        color=row['color']
-        p.fillRect(24,y-54,882,1,QColor('#364551'))
-        text(25,y-15,110,row['letter'],color,30)
-        text(25,y+17,110,TITLES[row['kind']],color,16)
-        for x,ident in zip((140,485),row['ids']):
-            entry=ICONS.get(ident)
-            if entry:
-                pix=icon(ident)
-                size=min(pix.width(),pix.height())
-                p.drawPixmap(QRect(x,y-36,72,72),pix,
-                             QRect((pix.width()-size)//2,(pix.height()-size)//2,size,size))
-            name=entry['name'].removeprefix('Hero: ') if entry else str(ident)
-            text(x+84,y,201,name,'#f6f9ff',17 if len(name)>16 else 19)
-        text(442,y,36,'+','#95adbf',28)
-        text(772,y,132,f"{row['rate']:.1%}",color,30,True)
+    font = QFont('DejaVu Sans')
+    font.setBold(True)
+    font.setPixelSize(29)
+    p.setFont(font)
+    for i, row in enumerate(pairs):
+        y = 20 + 108*i
+        color = QColor(row['color'])
+        if i:
+            p.fillRect(20, y-14, 770, 1, QColor('#364551'))
+        p.fillRect(14, y, 5, 80, color)
+        draw_icon(30, y, row['anchor'])
+        p.setPen(color)
+        p.drawText(QRect(110, y, 48, 80), Qt.AlignmentFlag.AlignCenter, '+')
+        for j, (ident, rate) in enumerate(row['partners']):
+            x = 158 + 218*j
+            draw_icon(x, y, ident)
+            p.drawText(QRect(x+88, y, 125, 80), Qt.AlignmentFlag.AlignVCenter |
+                       Qt.AlignmentFlag.AlignLeft, f'{rate:.1%}')
     p.restore()

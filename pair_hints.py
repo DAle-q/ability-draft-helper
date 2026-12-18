@@ -8,7 +8,7 @@ PAIRS = {tuple(sorted((a,b))):rate for a,b,rate,_ in
 ROWS = stats()
 
 
-def pair_groups(results, me=None):
+def pair_options(results, me=None):
     slots = {}
     owned = {}
     for r in results:
@@ -21,8 +21,8 @@ def pair_groups(results, me=None):
         else:
             slots.setdefault(ident,r)
 
-    def fits(player, ident):
-        picks = owned.get(player,[])
+    def fits(player, ident, extra=()):
+        picks = [*owned.get(player,[]), *extra]
         if ident < 0:
             return not any(k<0 for k in picks)
         ult = ROWS[ident].get('isUltimate')
@@ -41,7 +41,7 @@ def pair_groups(results, me=None):
                 continue
             kind = 'built'
         elif owner is None:
-            if not fits(me,a) or not fits(me,b):
+            if not fits(me,a) or not fits(me,b,(a,)):
                 continue
             kind = 'open'
         elif not fits(owner,b):
@@ -54,9 +54,17 @@ def pair_groups(results, me=None):
             kind = 'other'
         options.append((kind,rate,a,b))
 
-    # Reserve the most useful links first. One badge per icon, shared letters for stars.
-    colors = {'mine':'#76ffac','deny':'#ff963e','built':'#ff759a',
-              'open':'#86edff','other':'#c5baff'}
+    return slots, options
+
+
+COLORS = {'mine':'#76ffac', 'open':'#86edff', 'deny':'#ff963e',
+          'built':'#ff759a', 'other':'#c5baff'}
+
+
+def pair_groups(results, me=None):
+    # The standalone screenshot annotator can place only one badge per icon.
+    slots, options = pair_options(results, me)
+    colors = COLORS
     used = set()
     groups = {}
     links = 0
@@ -81,9 +89,39 @@ def pair_groups(results, me=None):
 
 
 def panel_rows(results, me=None):
-    return [dict(letter=letter,kind=kind,color=color,rate=rate,ids=[a,b])
-            for letter,kind,color,a,partners,_ in pair_groups(results,me)
-            for b,rate in partners]
+    """One anchor per row. Each partner has its own pair win rate."""
+    _, options = pair_options(results, me)
+    rows = []
+    for kind in ('mine', 'open', 'deny'):
+        links = {}
+        for category, rate, a, b in options:
+            if category != kind or (kind == 'deny' and rate < .60):
+                continue
+            links.setdefault(a, []).append((b, rate))
+            if kind == 'open':
+                links.setdefault(b, []).append((a, rate))
+
+        # For a free pair, prefer the endpoint with more alternatives on ties.
+        limit = 2 if kind == 'deny' else 8
+        for _ in range(limit):
+            if len(rows) == 8:
+                return rows
+            def priority(a):
+                return (max(rate for _, rate in links[a]), len(links[a]))
+
+            if not links:
+                break
+            anchor = max(links, key=priority)
+            partners = sorted(links.pop(anchor), key=lambda item: -item[1])[:3]
+            rows.append(dict(kind=kind, color=COLORS[kind], anchor=anchor,
+                             partners=partners))
+            if kind == 'open':
+                # Remove the reverse direction, including overflow alternatives.
+                for key in list(links):
+                    links[key] = [item for item in links[key] if item[0] != anchor]
+                    if not links[key]:
+                        del links[key]
+    return rows
 
 
 def pair_hints(results, scale, me=None):
