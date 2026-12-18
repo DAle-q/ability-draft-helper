@@ -119,6 +119,13 @@ def pair_groups(results, me=None):
         yield letter,kind,colors[kind],a,partners,slots
 
 
+def earlier_pick(a, b):
+    left, right = (ROWS.get(k, {}).get('avgPickPosition') for k in (a, b))
+    if not left or not right or left == right:
+        return None
+    return a if left < right else b
+
+
 def panel_rows(results, me=None):
     """One anchor per row. Each partner has its own pair win rate."""
     _, options = pair_options(results, me)
@@ -146,6 +153,9 @@ def panel_rows(results, me=None):
             best = sorted(links.pop(anchor), key=lambda item: -item[2])[:3]
             partners = [(b, rate) for b, rate, _ in best]
             rows.append(dict(kind=kind, color=COLORS[kind], anchor=anchor,
+                             solo=ROWS.get(anchor, {}).get('winrate'),
+                             first=[earlier_pick(anchor, b) for b, _ in partners]
+                             if kind == 'open' else [],
                              partners=partners))
             if kind == 'open':
                 # Remove the reverse direction, including overflow alternatives.

@@ -37,3 +37,12 @@ class PanelTests(unittest.TestCase):
             rows = panel_rows([])
         self.assertEqual(rows[0]['anchor'], 4)
         self.assertEqual(rows[1]['partners'], [(3, .60), (2, .69)])
+
+    def test_first_pick_is_specific_to_each_open_pair(self):
+        picks = [dict(ROWS[k], accepted=True) for k in (-15, 5116, 5114)]
+        row = panel_rows(picks)[0]
+        self.assertEqual(row['anchor'], -15)
+        self.assertEqual(row['solo'], ROWS[-15]['winrate'])
+        self.assertEqual(row['first'], [5116, -15])
+        picks[0]['player'] = 0
+        self.assertEqual(panel_rows(picks, 0)[0]['first'], [])
