@@ -1,9 +1,27 @@
 import unittest
 from unittest.mock import patch
-from pair_hints import panel_rows, ranking_score, possible_third, ROWS
+from pair_hints import deny_priority, panel_rows, ranking_score, possible_third, ROWS
 
 
 class PanelTests(unittest.TestCase):
+    def test_totem_trample_deny_in_both_orders(self):
+        for owned, free in [(5024, 994), (994, 5024)]:
+            picks = [dict(ROWS[owned], accepted=True, player=5),
+                     dict(ROWS[free], accepted=True)]
+            row = panel_rows(picks, 0)[-1]
+            self.assertEqual((row['kind'], row['anchor']), ('deny', owned))
+            partner, rate = row['partners'][0]
+            self.assertEqual((partner, round(rate, 3)), (free, .570))
+
+    def test_deny_thresholds(self):
+        with patch('pair_hints.ROWS', {1: {'winrate': .47}, 2: {'winrate': .49},
+                                      3: {'winrate': .55}}):
+            self.assertTrue(deny_priority(1, 2, .55))
+            self.assertFalse(deny_priority(1, 1, .549))
+            self.assertFalse(deny_priority(2, 3, .589))
+            self.assertTrue(deny_priority(2, 3, .60))
+
+    @patch.dict(ROWS, {1: {'winrate': .52}, 2: {'winrate': .52}})
     def test_priority_and_grouping(self):
         options = [('deny', .58, 1, 2), ('deny', .61, 3, 4),
                    ('open', .59, 6, 5), ('open', .65, 6, 4),

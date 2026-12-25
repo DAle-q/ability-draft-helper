@@ -24,6 +24,15 @@ def possible_third(hero, skill):
     return False
 
 
+def pair_baseline(a, b):
+    return (ROWS[a]['winrate'] + ROWS[b]['winrate']) / 2
+
+
+def deny_priority(a, b, rate):
+    """Qualify high-WR pairs or pairs gaining at least seven percentage points."""
+    return rate >= .60 or (rate >= .55 and rate >= pair_baseline(a, b) + .07)
+
+
 def ranking_score(a, b, rate, picks):
     """Shrink the observed lift toward the mean of the two solo rates.
 
@@ -32,7 +41,7 @@ def ranking_score(a, b, rate, picks):
     less weight, especially when a native skill could explain the result.
     """
     a, b = sorted((a, b))
-    baseline = (ROWS[a]['winrate'] + ROWS[b]['winrate']) / 2
+    baseline = pair_baseline(a, b)
     prior = 400
     if a < 0:
         prior = 1600 if possible_third(a, b) else 800
@@ -171,7 +180,7 @@ def panel_rows(results, me=None):
             rows.append(dict(kind='solo', color='#e2edf4', partners=singles))
         links = {}
         for category, rate, a, b, score in options:
-            if category != kind or (kind == 'deny' and rate < .60):
+            if category != kind or (kind == 'deny' and not deny_priority(a, b, rate)):
                 continue
             if kind == 'open' and earlier_pick(a, b) == b:
                 a, b = b, a
