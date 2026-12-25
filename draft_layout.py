@@ -35,3 +35,10 @@ def slots(w,h):
     for y,xs in [(338,[738,834,912,993,1095,1173,1250,1344]),(403,[727,829,909,992,1096,1175,1253,1353]),(472,[717,824,905,990,1098,1178,1258,1363]),(584,[703,815,901,987,1100,1184,1267,1378]),(667,[691,809,899,986,1102,1188,1274,1391]),(754,[678,804,897,985,1105,1193,1282,1405])]:
         for j,x in enumerate(xs): coords.append((x,y,j in (0,7)))
     return [(x*w/2048,y*h/1018,hero) for x,y,hero in coords]
+
+
+def hero_neighbors():
+    """Standard rows contain a portrait at each end and three skills per side."""
+    for left in range(12, 60, 8):
+        yield left, range(left + 1, left + 4)
+        yield left + 7, range(left + 4, left + 7)

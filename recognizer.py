@@ -3,6 +3,7 @@ from pathlib import Path
 import json
 import numpy as np
 from learning import Learning
+from hero_context import check_neighbors
 from pair_hints import pair_hints
 from highlights import select_highlights
 from PIL import Image, ImageDraw, ImageFont
@@ -53,6 +54,8 @@ class Recognizer:
         im=im.convert('RGB'); w,h=im.size
         if abs(w/h-2048/1018)>.08: raise ValueError('Нужен полный скриншот драфта с соотношением сторон около 2:1. Обрезанные изображения пока не поддерживаются.')
         corrections = self.learning.templates()
+        portraits = {}
+        levels = []
         result=[]; scale=w/2048
         for x,y,hero,player in [(*v,None) for v in slots(w,h)] + side_slots(w,h):
             rows,templates=self.groups[hero]
@@ -74,6 +77,9 @@ class Recognizer:
             order=np.argsort(best); idx=int(order[0]); score=float(best[idx]);margin=float(best[order[1]]-score)
             row=rows[idx]
             brightness=np.asarray(im.crop((x-18*scale,y-18*scale,x+18*scale,y+18*scale))).mean()/255
+            levels.append(brightness * 255)
+            if hero:
+                portraits[len(result)] = [(rows[j]['abilityId'], float(best[j])) for j in order[:2]]
             accepted=score<(HERO_DISTANCE if hero else ABILITY_DISTANCE) and margin>MIN_MARGIN and brightness>MIN_BRIGHTNESS
             learned=self.learning.match(samples,hero,corrections) if brightness>MIN_BRIGHTNESS else None
             if learned is not None and learned in self.rows:
@@ -81,6 +87,7 @@ class Recognizer:
             result.append({'x':x,'y':y,'hero':hero,'accepted':bool(accepted),'score':round(score,4),'margin':round(margin,4),'abilityId':row['abilityId'],'name':row['name'],'winrate':row['winrate'],'candidates':[{'name':rows[int(k)]['name'],'winrate':rows[int(k)]['winrate'],'score':round(float(best[k]),4)} for k in order[:3]]})
             if player is not None:
                 result[-1]['player']=player
+        check_neighbors(result, self.rows, portraits, levels)
         return result
 
 def winrate_color(rate):
